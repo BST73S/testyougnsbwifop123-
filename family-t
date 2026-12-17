@@ -60,10 +60,12 @@
 const QUESTIONS = [
   "What part of the body did Nic fracture?",
   "Where was our first overseas family holiday?",
-  "What is the first name of the singer Nic loved as a kid?"
+  "What is the first name of the singer Nic loved as a kid?",
+  "What was Char's nickname as a kid?",
+  "What was on the top of the hill near our first family home?"
 ];
 
-const PAYLOAD = "KfJJ2dww5qWn9L/a/0sAzFCuVRCfnBPamJr3nIVUiUsYxLsUUwIcJb5EVXQ8Lb4NWRY0FiI1EIt/tTwM+Lmq7uH8gVBrqA==";   // <-- paste the sealed code between these quotes
+const PAYLOAD = "";   // <-- paste the sealed code between these quotes
 
 /* ---------------- crypto (don't edit) ---------------- */
 // ---crypto-start---
@@ -99,7 +101,7 @@ async function unseal(answers, payload) {
 
 /* ---------------- UI (don't edit) ---------------- */
 const card = document.getElementById("card");
-const setupMode = PAYLOAD.trim() === "";
+const setupMode = PAYLOAD.trim() === "KV8R04u/p/ayByqH6tshRTDyPSqRIvaHD2lmXbfzFebM+r4HIl34y7hd79iRy1vVWHaKrLSe3m3VXl0vfJhHf7YJ0OSR2g==";
 
 function fields(type) {
   return QUESTIONS.map((q, i) =>
@@ -140,7 +142,7 @@ if (!(window.crypto && crypto.subtle)) {
 } else {
   card.innerHTML = `
     <h1>Family Vault</h1>
-    <p class="sub">Answer all three to see the password.</p>
+    <p class="sub">Answer all questions to see the password.</p>
     ${fields("text")}
     <button id="go">Unlock</button>
     <div id="out" class="msg"></div>`;
