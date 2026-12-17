@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Family Vault</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: flex-start; justify-content: center;
+    background: #f3f4f6; color: #1f2937;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: 16px;
+  }
+  .card {
+    width: 100%; max-width: 420px; background: #fff; border-radius: 16px;
+    margin: 8px auto; padding: 24px; box-shadow: 0 4px 20px rgba(0,0,0,.08);
+  }
+  h1 { margin: 0 0 4px; font-size: 1.4rem; }
+  p.sub { margin: 0 0 20px; color: #6b7280; font-size: .95rem; }
+  label { display: block; margin: 14px 0 6px; font-weight: 600; font-size: .95rem; }
+  input, textarea {
+    width: 100%; padding: 12px; font-size: 16px; /* 16px stops iOS zoom */
+    border: 1px solid #d1d5db; border-radius: 10px; background: #fff;
+  }
+  input:focus, textarea:focus { outline: 2px solid #2563eb; border-color: #2563eb; }
+  button {
+    width: 100%; margin-top: 20px; padding: 14px; font-size: 1rem; font-weight: 600;
+    color: #fff; background: #2563eb; border: 0; border-radius: 10px; cursor: pointer;
+  }
+  button:disabled { opacity: .6; }
+  .msg { margin-top: 16px; padding: 12px; border-radius: 10px; font-size: .95rem; display: none; word-break: break-word; }
+  .err { background: #fee2e2; color: #991b1b; display: block; }
+  .ok  { background: #dcfce7; color: #166534; display: block; }
+  .secret { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1.15rem; font-weight: 700; user-select: all; }
+  .setup { border: 2px dashed #f59e0b; }
+  .setup h1 { color: #b45309; }
+  textarea { height: 110px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+  small { color: #6b7280; display: block; margin-top: 8px; }
+</style>
+</head>
+<body>
+
+<div class="card" id="card">
+  <h1>Family Vault</h1>
+  <p class="sub">If you only see this message, your viewer is blocking scripts. Open this file in Safari or Chrome itself (not a preview in Files, Mail or Messages).</p>
+</div>
+
+<script>
+/* ============================================================
+   EDIT HERE IN VS CODE
+   1) Change the questions below if you like.
+   2) Open this file in a browser (SETUP MODE appears while PAYLOAD is empty).
+   3) Type your answers + the real password, click "Seal", copy the code.
+   4) Paste the code between the quotes of PAYLOAD below and save.
+   5) Send the saved file to family. Never put plain answers or the
+      password in this file.
+   ============================================================ */
+const QUESTIONS = [
+  "What part of the body did Nic fracture?",
+  "Where was our first overseas family holiday?",
+  "What is the first name of the singer Nic loved as a kid?"
+];
+
+const PAYLOAD = "KfJJ2dww5qWn9L/a/0sAzFCuVRCfnBPamJr3nIVUiUsYxLsUUwIcJb5EVXQ8Lb4NWRY0FiI1EIt/tTwM+Lmq7uH8gVBrqA==";   // <-- paste the sealed code between these quotes
+
+/* ---------------- crypto (don't edit) ---------------- */
+// ---crypto-start---
+const ITER = 600000;
+const enc = new TextEncoder(), dec = new TextDecoder();
+const norm = s => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+const joinAnswers = arr => arr.map(norm).join("|");
+const b64 = u8 => btoa(String.fromCharCode(...u8));
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+
+async function deriveKey(answers, salt) {
+  const base = await crypto.subtle.importKey("raw", enc.encode(joinAnswers(answers)), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt, iterations: ITER, hash: "SHA-256" },
+    base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+async function seal(answers, secret) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveKey(answers, salt);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, enc.encode(secret)));
+  const out = new Uint8Array(28 + ct.length);
+  out.set(salt, 0); out.set(iv, 16); out.set(ct, 28);
+  return b64(out);
+}
+async function unseal(answers, payload) {
+  const data = unb64(payload);
+  const key = await deriveKey(answers, data.slice(0, 16));
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: data.slice(16, 28) }, key, data.slice(28));
+  return dec.decode(pt);
+}
+// ---crypto-end---
+
+/* ---------------- UI (don't edit) ---------------- */
+const card = document.getElementById("card");
+const setupMode = PAYLOAD.trim() === "";
+
+function fields(type) {
+  return QUESTIONS.map((q, i) =>
+    `<label for="a${i}">${i + 1}. ${q}</label>
+     <input id="a${i}" type="${type}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">`
+  ).join("");
+}
+const answers = () => QUESTIONS.map((_, i) => document.getElementById("a" + i).value);
+const show = (el, cls, html) => { el.className = "msg " + cls; el.innerHTML = html; };
+
+if (!(window.crypto && crypto.subtle)) {
+  card.innerHTML = `<h1>Family Vault</h1><div class="msg err">This browser can't run the secure unlock here. Try opening the file in Chrome or Safari directly.</div>`;
+} else if (setupMode) {
+  card.className = "card setup";
+  card.innerHTML = `
+    <h1>Setup mode</h1>
+    <p class="sub">Only you should see this. Enter the answers and the real password, then seal.</p>
+    ${fields("text")}
+    <label for="secret">Password to protect</label>
+    <input id="secret" type="text" autocomplete="off" autocapitalize="none" spellcheck="false">
+    <button id="go">Seal</button>
+    <div id="out" class="msg"></div>`;
+  document.getElementById("go").onclick = async () => {
+    const out = document.getElementById("out"), btn = document.getElementById("go");
+    const a = answers(), s = document.getElementById("secret").value;
+    if (a.some(x => !norm(x)) || !s) return show(out, "err", "Fill in every answer and the password.");
+    btn.disabled = true; show(out, "ok", "Sealing…");
+    const code = await seal(a, s);
+    let check = "";
+    try { check = (await unseal(a, code)) === s ? "Self-test passed." : "Self-test FAILED."; }
+    catch (e) { check = "Self-test FAILED."; }
+    show(out, "ok", `${check} Copy this whole code into <b>PAYLOAD</b> in the file, then save:
+      <textarea readonly id="code">${code}</textarea>
+      <small>Answers ignore capitals, spaces and punctuation. Keep your own record of the real password.</small>`);
+    btn.disabled = false;
+    document.getElementById("code").onclick = e => e.target.select();
+  };
+} else {
+  card.innerHTML = `
+    <h1>Family Vault</h1>
+    <p class="sub">Answer all three to see the password.</p>
+    ${fields("text")}
+    <button id="go">Unlock</button>
+    <div id="out" class="msg"></div>`;
+  document.getElementById("go").onclick = async () => {
+    const out = document.getElementById("out"), btn = document.getElementById("go");
+    const a = answers();
+    if (a.some(x => !norm(x))) return show(out, "err", "Please answer every question.");
+    btn.disabled = true; show(out, "ok", "Checking…");
+    try {
+      const secret = await unseal(a, PAYLOAD.trim());
+      show(out, "ok", `Password:<br><span class="secret"></span>`);
+      out.querySelector(".secret").textContent = secret;
+    } catch (e) {
+      if (e && e.name === "OperationError") {
+        show(out, "err", "Not quite right. Check your answers and try again.");
+      } else {
+        show(out, "err", "The sealed code in this file looks damaged or incomplete. Reseal and paste the whole code again.");
+      }
+    }
+    btn.disabled = false;
+  };
+}
+</script>
+</body>
+</html>
